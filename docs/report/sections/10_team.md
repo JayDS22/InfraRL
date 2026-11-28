@@ -18,7 +18,16 @@
   statistical tests (`infrarl/evaluation/stats.py`); Pareto, heatmap,
   compliance, learning-curve, and ablation plots
   (`infrarl/evaluation/plots.py`); verification suite with five gates
-  (`infrarl/evaluation/verify.py`); Streamlit demo (`infrarl/app.py`).
+  (`infrarl/evaluation/verify.py`); Streamlit demo (`infrarl/app.py`);
+  29-reference external calibration audit
+  (`data/benchmarks/external_references_20261127.csv`,
+  `docs/EXTERNAL_REFERENCE_CHECK.md`,
+  `scripts/external_reference_check.py`); simulator constants refit
+  (`infrarl/simulator/hardware.py`, `infrarl/simulator/models.py`) based
+  on the audit; independent CPU-laptop replication of frozen v2
+  (`results/final_20261125/`); full post-recalibration re-run
+  (`results/recalibrated_20261127/`); live FastAPI webdemo with
+  placeholder/calibrated simulator toggle (`webdemo/`).
 
 All components are reproducible from the shared codebase at the commit
 recorded in `results_frozen_v2_test/experiment.json` and

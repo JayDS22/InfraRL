@@ -21,6 +21,8 @@ across three seeds and four non-identity multipliers per axis (0.8, 0.9,
 Joint perturbation is deferred to Section 9. Figure 6 renders seed-mean
 meets_all against multiplier for each axis.
 
+![Figure 6. Simulator-perturbation sensitivity: meets_all across multiplicative perturbation of the quality, latency, and cost axes (pre-recalibration). Lagrangian PPO (green) tops the ranking under cost and latency perturbation; the quality panel shows PPO (red) overtaking Lagrangian at the +20 percent quality perturbation.](../../results_sensitivity_v1/sensitivity.png)
+
 ### 7.2 Finding
 
 - **Cost perturbation at plus-or-minus 20 percent: ranking fully

@@ -47,6 +47,8 @@ seeds. Source: `results_frozen_v1/drift/drift.csv`.
 Figure 5 (`results_frozen_v1/drift/drift.png`) plots the per-step reward
 trajectory with the per-week means overlaid.
 
+![Figure 5. Weekly reward trajectory under a 4-week drift stream (use-case mix shifting to chatbot+RAG heavy, accuracy requirement tightening, monthly budget halving). Static LinUCB loses 12.8 percent of reward; the online copy that keeps updating loses 5.6 percent. By week 3 the online agent carries a +0.068 reward advantage.](../../results_frozen_v1/drift/drift.png)
+
 The static policy loses 0.116 of reward (12.8 percent relative) between
 week 0 and week 3, with the largest drop between weeks 1 and 2 as the
 use-case mix and accuracy requirement cross the midpoint of their

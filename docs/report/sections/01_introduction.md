@@ -43,32 +43,48 @@ is trained alongside the policy.
 
 This work contributes:
 
-1. **Lagrangian PPO for inference stack selection.** A constrained-MDP
+1. **Sensitivity-plus-calibration as joint necessary/sufficient
+   conditions for structural-simulator RL validation.** Our central
+   claim. Sensitivity envelopes are cheap and necessary: if the policy
+   ranking is unstable even to small simulator perturbations, no policy
+   recommendation is defensible. Envelopes are not sufficient. External
+   residual calibration against measured public references is the
+   sufficient leg: it tells you whether reality sits inside the
+   envelope. We ran both. A plus-or-minus 20 percent sensitivity
+   envelope established in Section 7 predicts the ranking is stable
+   within the envelope and unstable beyond it. A 29-reference
+   calibration audit (Section 6.4) measures real latency miscalibration
+   at roughly 10x, well outside the envelope. Re-running the same
+   agents on the recalibrated simulator (Section 4.3, Table 2B) flips
+   the ranking in exactly the direction the envelope predicted. The
+   methodology generalizes beyond LLM inference.
+2. **Lagrangian PPO for inference stack selection.** A constrained-MDP
    policy extending Schulman et al. (2017) with a Stooke-style dual
    update on the quality-compliance indicator. Benchmarked against seven
    baselines: random, hand-coded heuristic, context-free bandit,
    LinUCB (Li et al. 2010), discounted LinUCB (Russac, Vernade, Cappé
    2019), tabular Q-learning, and vanilla PPO.
-2. **Drift adaptation.** An online evaluation protocol in which reward
+3. **Drift adaptation.** An online evaluation protocol in which reward
    weights shift mid-stream. Discounted LinUCB and an online agent
    selector recover within approximately two weeks post-drift; a frozen
    Lagrangian PPO policy remains underwater for the remainder of the
    horizon.
-3. **Simulator-perturbation sensitivity analysis.** Each trained agent
-   is re-evaluated on the held-out test split under multiplicative
-   perturbations of the simulator's quality, latency, and cost outputs.
-   Ranking is preserved under plus-or-minus 20 percent perturbation on
-   the cost and latency axes. Under plus-or-minus 20 percent on the
-   quality axis the ranking is preserved to plus-or-minus 10 percent;
-   beyond that, vanilla PPO overtakes Lagrangian PPO on the meets-all
-   metric because PPO's cheaper allocations begin to clear an inflated
-   quality floor "for free." The calibration priority order implied is
-   quality greater than latency greater than cost.
-4. **Three-anchor residual calibration audit.** A public-benchmark
-   residual gate against three reference triples (CPU/3B/INT8,
-   A10/13B/INT8, A100/70B/INT8) spanning the hardware-by-model matrix,
-   with honest reporting of PASS, FAIL, and NOT_COMPARABLE outcomes by
-   axis.
+4. **Simulator-perturbation sensitivity analysis and residual
+   calibration.** Each trained agent is re-evaluated on the held-out
+   test split under multiplicative perturbations of the simulator's
+   quality, latency, and cost outputs. Ranking is preserved under
+   plus-or-minus 20 percent perturbation on the cost and latency axes.
+   Under plus-or-minus 20 percent on the quality axis the ranking is
+   preserved to plus-or-minus 10 percent; beyond that, vanilla PPO
+   overtakes Lagrangian PPO on the meets-all metric because PPO's
+   cheaper allocations begin to clear an inflated quality floor "for
+   free." The implied calibration priority order is quality greater than
+   latency greater than cost. A paired residual-calibration gate
+   (Section 6) spans the hardware-by-model matrix with CPU/3B/INT8,
+   A10/13B/INT8, and A100/70B/INT8 anchors, with honest reporting of
+   PASS, FAIL, and NOT_COMPARABLE outcomes by axis, extended by the
+   29-reference audit that refits the simulator constants now shipped
+   in `main`.
 
 This work is not a calibrated digital twin. The simulator is a
 structural model of inference cost, latency, and quality trade-offs

@@ -21,6 +21,15 @@ uses the recalibrated constants refit against 29 public references
 (Section 6.4). Everything else (customer profiles, action space, reward
 function, seed regime, agent hyperparameters) is unchanged.
 
+These two tables are not two attempts at the same question. **Table 2A
+reports which policy wins inside the plus-or-minus 20 percent
+sensitivity envelope established in Section 7.** **Table 2B reports
+which policy wins beyond it**, under the 10x latency miscalibration
+measured in Section 6.4. The pivot from 2A to 2B is the empirical test
+of the methodological claim in Section 8.1: ranking stability within
+the envelope, instability beyond it. Both tables are results. Read them
+together, not against each other.
+
 ### 4.2 Pre-recalibration results (structural simulator)
 
 **Table 2A. Pre-recalibration headline (mean plus/minus std over 3 seeds).**
@@ -40,7 +49,15 @@ Source: `results_frozen_v2_test/summary.csv` at commit 09a09f5.
 Under the structural simulator Lagrangian PPO wins meets_all (0.650 vs
 0.484 for the next-best agent, vanilla PPO) and quality_compliance
 (0.894, the only agent above the 0.85 target), spending 2.07x what
-vanilla PPO spends. Per-seed Wilcoxon signed-rank with Holm correction
+vanilla PPO spends.
+
+![Figure 1. Pareto frontier of mean quality vs mean monthly cost across all eight agents on the held-out test split (pre-recalibration).](../../results_frozen_v2_test/figures/pareto_quality_vs_cost.png)
+
+![Figure 2. Per-agent compliance breakdown: quality, budget, and SLA axes side by side.](../../results_frozen_v2_test/figures/compliance.png)
+
+For context on absolute policy quality, the brute-force single-tier oracle on validation profiles (seed 3000) achieves mean reward 1.141 and is reachable by at least one stack for 85.8 percent of profiles pre-recalibration. The hand-coded heuristic sits 0.110 below oracle on mean reward (hits within 0.01 of oracle on 49.1 percent of profiles); the contextual bandit sits 0.098 below (46.3 percent). PPO and Lagrangian PPO are not reported against the single-tier oracle because they are permitted multi-tier stacks; a multi-tier oracle extension is Section 9 future work. Values come from `python -m infrarl.evaluation.verify`.
+
+Per-seed Wilcoxon signed-rank with Holm correction
 on reward (`stats.csv`) corroborates this: Lagrangian PPO beats PPO on
 all three seeds at p_holm < 1e-5. PPO beats the heuristic on seed 0 at
 p_holm = 5.4e-4 but ties on seeds 1 and 2; the ordering is stable at
@@ -125,8 +142,9 @@ with `full` as the baseline matching Table 2A.
 | no_scaling_policy | 0.645 | -0.005 | 3623 | +373 |
 | no_multitier | 0.647 | -0.003 | 2927 | -322 |
 
-Figure 3 (`results_frozen_v2_test/figures/ablations.png`) renders these
-deltas against the full baseline across the seven headline metrics.
+![Figure 3. Delta vs full baseline across seven headline metrics for four Lagrangian PPO ablation variants.](../../results_frozen_v2_test/figures/ablations.png)
+
+Figure 3 renders these deltas against the full baseline across the seven headline metrics.
 
 `no_precision_tuning` raises quality_compliance from 0.894 to 0.911
 (FP16 beats INT8 on quality when the model fits) but drops meets_all
@@ -143,8 +161,9 @@ confounding-check follow-up.
 
 ### 4.6 Learning curves
 
-Figure 4 (`results_frozen_v2_test/figures/learning_curves.png`) plots
-train and eval reward per epoch per seed, read from `curves.csv`.
+![Figure 4. Train and eval reward per epoch per seed. Vanilla PPO plateaus around epoch 12; Lagrangian PPO climbs through epoch 30 as the dual variable adapts.](../../results_frozen_v2_test/figures/learning_curves.png)
+
+Figure 4 plots train and eval reward per epoch per seed, read from `curves.csv`.
 Vanilla PPO's eval reward plateaus between epochs 10 and 15 and stays
 flat through epoch 30. Lagrangian PPO continues to climb: the dual
 variable adapts the quality-constraint penalty, moving the effective

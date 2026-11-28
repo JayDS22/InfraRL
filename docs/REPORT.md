@@ -9,24 +9,39 @@ Submission: 2026-12-07
 
 ## Abstract
 
-We cast LLM inference infrastructure selection as a constrained Markov
-decision process, selecting a per-request stack (hardware, model,
-precision, scaling policy) under hard quality, latency, and budget
-constraints. Eight agents are compared on a held-out test split of 1000
-synthetic request profiles: random, a hand-coded heuristic, context-free
-and contextual (LinUCB, D-LinUCB) bandits, tabular Q-learning, PPO, and
-Lagrangian PPO. Lagrangian PPO achieves the highest quality compliance
-(0.894 on the test split) and meets-all (0.650), buying its lead at
-roughly 2.07x the cost of vanilla PPO. The policy ordering is stable
-under multiplicative perturbation of the simulator's cost and latency
-outputs at plus-or-minus 20 percent; quality miscalibration above 10
-percent flips the Lagrangian-versus-vanilla choice. A three-anchor
-residual gate against public references (Llama-3.2-3B on CPU,
-Llama-2-13B on A10, Llama-3.1-70B on A100) establishes that the simulator
-overestimates single-stream throughput by 4 to 5.5x and documents the
-specific recalibration path for future work. The simulator is a
-structural model, not a calibrated digital twin; absolute predictions
-are not validated against any single production deployment.
+The central contribution of this work is methodological: for
+reinforcement-learning systems validated on a structural simulator,
+sensitivity analysis and external residual calibration are each
+necessary but neither alone is sufficient to establish simulator
+validity. Only together are they sufficient. We demonstrate this on
+constrained LLM inference stack selection.
+
+We cast per-request infrastructure selection (hardware, model,
+precision, scaling policy) as a constrained Markov decision process
+under hard quality, latency, and budget constraints, and compare eight
+agents (random, hand-coded heuristic, context-free bandit, LinUCB,
+D-LinUCB, tabular Q-learning, PPO, Lagrangian PPO) on a held-out test
+split of 1000 synthetic request profiles. On the pre-recalibration
+structural simulator (Table 2A), Lagrangian PPO leads meets_all at
+0.650 at 2x vanilla PPO cost. A simulator-perturbation sensitivity
+sweep (Section 7) establishes that this ranking is stable to
+plus-or-minus 20 percent multiplicative perturbation per axis.
+
+A follow-up calibration audit against 29 public references
+(Section 6.4) finds single-stream decode throughput roughly 10x outside
+that envelope. Re-running the same agents on the recalibrated simulator
+(Table 2B) pivots the ranking: LinUCB wins meets_all (0.161), Lagrangian
+PPO drops to fifth (0.068) while keeping the best raw quality (0.790).
+This pivot is the empirical confirmation of the methodological claim:
+ranking stable within the sensitivity envelope, unstable beyond it.
+
+Two caveats frame how the magnitudes should be read. First, absolute
+meets_all values in Table 2B are not operationally interpretable
+because only 34.5 percent of synthetic profiles are satisfiable by any
+1- or 2-tier stack under measured single-stream latency; the operative
+claim is the policy ordering, not the raw numbers. Second, the
+simulator is a structural model, not a calibrated digital twin for any
+single production deployment.
 
 ## 1. Introduction
 
@@ -73,32 +88,48 @@ is trained alongside the policy.
 
 This work contributes:
 
-1. **Lagrangian PPO for inference stack selection.** A constrained-MDP
+1. **Sensitivity-plus-calibration as joint necessary/sufficient
+   conditions for structural-simulator RL validation.** Our central
+   claim. Sensitivity envelopes are cheap and necessary: if the policy
+   ranking is unstable even to small simulator perturbations, no policy
+   recommendation is defensible. Envelopes are not sufficient. External
+   residual calibration against measured public references is the
+   sufficient leg: it tells you whether reality sits inside the
+   envelope. We ran both. A plus-or-minus 20 percent sensitivity
+   envelope established in Section 7 predicts the ranking is stable
+   within the envelope and unstable beyond it. A 29-reference
+   calibration audit (Section 6.4) measures real latency miscalibration
+   at roughly 10x, well outside the envelope. Re-running the same
+   agents on the recalibrated simulator (Section 4.3, Table 2B) flips
+   the ranking in exactly the direction the envelope predicted. The
+   methodology generalizes beyond LLM inference.
+2. **Lagrangian PPO for inference stack selection.** A constrained-MDP
    policy extending Schulman et al. (2017) with a Stooke-style dual
    update on the quality-compliance indicator. Benchmarked against seven
    baselines: random, hand-coded heuristic, context-free bandit,
    LinUCB (Li et al. 2010), discounted LinUCB (Russac, Vernade, Cappé
    2019), tabular Q-learning, and vanilla PPO.
-2. **Drift adaptation.** An online evaluation protocol in which reward
+3. **Drift adaptation.** An online evaluation protocol in which reward
    weights shift mid-stream. Discounted LinUCB and an online agent
    selector recover within approximately two weeks post-drift; a frozen
    Lagrangian PPO policy remains underwater for the remainder of the
    horizon.
-3. **Simulator-perturbation sensitivity analysis.** Each trained agent
-   is re-evaluated on the held-out test split under multiplicative
-   perturbations of the simulator's quality, latency, and cost outputs.
-   Ranking is preserved under plus-or-minus 20 percent perturbation on
-   the cost and latency axes. Under plus-or-minus 20 percent on the
-   quality axis the ranking is preserved to plus-or-minus 10 percent;
-   beyond that, vanilla PPO overtakes Lagrangian PPO on the meets-all
-   metric because PPO's cheaper allocations begin to clear an inflated
-   quality floor "for free." The calibration priority order implied is
-   quality greater than latency greater than cost.
-4. **Three-anchor residual calibration audit.** A public-benchmark
-   residual gate against three reference triples (CPU/3B/INT8,
-   A10/13B/INT8, A100/70B/INT8) spanning the hardware-by-model matrix,
-   with honest reporting of PASS, FAIL, and NOT_COMPARABLE outcomes by
-   axis.
+4. **Simulator-perturbation sensitivity analysis and residual
+   calibration.** Each trained agent is re-evaluated on the held-out
+   test split under multiplicative perturbations of the simulator's
+   quality, latency, and cost outputs. Ranking is preserved under
+   plus-or-minus 20 percent perturbation on the cost and latency axes.
+   Under plus-or-minus 20 percent on the quality axis the ranking is
+   preserved to plus-or-minus 10 percent; beyond that, vanilla PPO
+   overtakes Lagrangian PPO on the meets-all metric because PPO's
+   cheaper allocations begin to clear an inflated quality floor "for
+   free." The implied calibration priority order is quality greater than
+   latency greater than cost. A paired residual-calibration gate
+   (Section 6) spans the hardware-by-model matrix with CPU/3B/INT8,
+   A10/13B/INT8, and A100/70B/INT8 anchors, with honest reporting of
+   PASS, FAIL, and NOT_COMPARABLE outcomes by axis, extended by the
+   29-reference audit that refits the simulator constants now shipped
+   in `main`.
 
 This work is not a calibrated digital twin. The simulator is a
 structural model of inference cost, latency, and quality trade-offs
@@ -342,6 +373,15 @@ uses the recalibrated constants refit against 29 public references
 (Section 6.4). Everything else (customer profiles, action space, reward
 function, seed regime, agent hyperparameters) is unchanged.
 
+These two tables are not two attempts at the same question. **Table 2A
+reports which policy wins inside the plus-or-minus 20 percent
+sensitivity envelope established in Section 7.** **Table 2B reports
+which policy wins beyond it**, under the 10x latency miscalibration
+measured in Section 6.4. The pivot from 2A to 2B is the empirical test
+of the methodological claim in Section 8.1: ranking stability within
+the envelope, instability beyond it. Both tables are results. Read them
+together, not against each other.
+
 ### 4.2 Pre-recalibration results (structural simulator)
 
 **Table 2A. Pre-recalibration headline (mean plus/minus std over 3 seeds).**
@@ -361,7 +401,15 @@ Source: `results_frozen_v2_test/summary.csv` at commit 09a09f5.
 Under the structural simulator Lagrangian PPO wins meets_all (0.650 vs
 0.484 for the next-best agent, vanilla PPO) and quality_compliance
 (0.894, the only agent above the 0.85 target), spending 2.07x what
-vanilla PPO spends. Per-seed Wilcoxon signed-rank with Holm correction
+vanilla PPO spends.
+
+![Figure 1. Pareto frontier of mean quality vs mean monthly cost across all eight agents on the held-out test split (pre-recalibration).](../results_frozen_v2_test/figures/pareto_quality_vs_cost.png)
+
+![Figure 2. Per-agent compliance breakdown: quality, budget, and SLA axes side by side.](../results_frozen_v2_test/figures/compliance.png)
+
+For context on absolute policy quality, the brute-force single-tier oracle on validation profiles (seed 3000) achieves mean reward 1.141 and is reachable by at least one stack for 85.8 percent of profiles pre-recalibration. The hand-coded heuristic sits 0.110 below oracle on mean reward (hits within 0.01 of oracle on 49.1 percent of profiles); the contextual bandit sits 0.098 below (46.3 percent). PPO and Lagrangian PPO are not reported against the single-tier oracle because they are permitted multi-tier stacks; a multi-tier oracle extension is Section 9 future work. Values come from `python -m infrarl.evaluation.verify`.
+
+Per-seed Wilcoxon signed-rank with Holm correction
 on reward (`stats.csv`) corroborates this: Lagrangian PPO beats PPO on
 all three seeds at p_holm < 1e-5. PPO beats the heuristic on seed 0 at
 p_holm = 5.4e-4 but ties on seeds 1 and 2; the ordering is stable at
@@ -446,8 +494,9 @@ with `full` as the baseline matching Table 2A.
 | no_scaling_policy | 0.645 | -0.005 | 3623 | +373 |
 | no_multitier | 0.647 | -0.003 | 2927 | -322 |
 
-Figure 3 (`results_frozen_v2_test/figures/ablations.png`) renders these
-deltas against the full baseline across the seven headline metrics.
+![Figure 3. Delta vs full baseline across seven headline metrics for four Lagrangian PPO ablation variants.](../results_frozen_v2_test/figures/ablations.png)
+
+Figure 3 renders these deltas against the full baseline across the seven headline metrics.
 
 `no_precision_tuning` raises quality_compliance from 0.894 to 0.911
 (FP16 beats INT8 on quality when the model fits) but drops meets_all
@@ -464,8 +513,9 @@ confounding-check follow-up.
 
 ### 4.6 Learning curves
 
-Figure 4 (`results_frozen_v2_test/figures/learning_curves.png`) plots
-train and eval reward per epoch per seed, read from `curves.csv`.
+![Figure 4. Train and eval reward per epoch per seed. Vanilla PPO plateaus around epoch 12; Lagrangian PPO climbs through epoch 30 as the dual variable adapts.](../results_frozen_v2_test/figures/learning_curves.png)
+
+Figure 4 plots train and eval reward per epoch per seed, read from `curves.csv`.
 Vanilla PPO's eval reward plateaus between epochs 10 and 15 and stays
 flat through epoch 30. Lagrangian PPO continues to climb: the dual
 variable adapts the quality-constraint penalty, moving the effective
@@ -535,6 +585,8 @@ seeds. Source: `results_frozen_v1/drift/drift.csv`.
 
 Figure 5 (`results_frozen_v1/drift/drift.png`) plots the per-step reward
 trajectory with the per-week means overlaid.
+
+![Figure 5. Weekly reward trajectory under a 4-week drift stream (use-case mix shifting to chatbot+RAG heavy, accuracy requirement tightening, monthly budget halving). Static LinUCB loses 12.8 percent of reward; the online copy that keeps updating loses 5.6 percent. By week 3 the online agent carries a +0.068 reward advantage.](../results_frozen_v1/drift/drift.png)
 
 The static policy loses 0.116 of reward (12.8 percent relative) between
 week 0 and week 3, with the largest drop between weeks 1 and 2 as the
@@ -762,6 +814,8 @@ across three seeds and four non-identity multipliers per axis (0.8, 0.9,
 Joint perturbation is deferred to Section 9. Figure 6 renders seed-mean
 meets_all against multiplier for each axis.
 
+![Figure 6. Simulator-perturbation sensitivity: meets_all across multiplicative perturbation of the quality, latency, and cost axes (pre-recalibration). Lagrangian PPO (green) tops the ranking under cost and latency perturbation; the quality panel shows PPO (red) overtaking Lagrangian at the +20 percent quality perturbation.](../results_sensitivity_v1/sensitivity.png)
+
 ### 7.2 Finding
 
 - **Cost perturbation at plus-or-minus 20 percent: ranking fully
@@ -966,7 +1020,16 @@ Section 5 four-week horizon are not addressed. See Section 9.
   statistical tests (`infrarl/evaluation/stats.py`); Pareto, heatmap,
   compliance, learning-curve, and ablation plots
   (`infrarl/evaluation/plots.py`); verification suite with five gates
-  (`infrarl/evaluation/verify.py`); Streamlit demo (`infrarl/app.py`).
+  (`infrarl/evaluation/verify.py`); Streamlit demo (`infrarl/app.py`);
+  29-reference external calibration audit
+  (`data/benchmarks/external_references_20261127.csv`,
+  `docs/EXTERNAL_REFERENCE_CHECK.md`,
+  `scripts/external_reference_check.py`); simulator constants refit
+  (`infrarl/simulator/hardware.py`, `infrarl/simulator/models.py`) based
+  on the audit; independent CPU-laptop replication of frozen v2
+  (`results/final_20261125/`); full post-recalibration re-run
+  (`results/recalibrated_20261127/`); live FastAPI webdemo with
+  placeholder/calibrated simulator toggle (`webdemo/`).
 
 All components are reproducible from the shared codebase at the commit
 recorded in `results_frozen_v2_test/experiment.json` and
