@@ -63,9 +63,10 @@ class CalibrationTests(unittest.TestCase):
             p=Path(temp)
             rows,summary=run(ROOT/'data/benchmarks/calibration_references.csv',p/'first')
             run(ROOT/'data/benchmarks/calibration_references.csv',p/'second')
-            self.assertFalse(summary['complete']);self.assertEqual(summary['outcome'],'unverified')
+            self.assertFalse(summary['complete']);self.assertEqual(summary['outcome'],'failed')
             self.assertEqual(summary['counts']['INFEASIBLE'],6)
-            self.assertEqual(summary['counts']['MISSING_REFERENCE'],9)
+            self.assertEqual(summary['counts']['MISSING_REFERENCE'],0)
+            self.assertEqual(summary['counts']['FAIL'],5)
             for name in ('residuals.csv','report.md','summary.json'):
                 self.assertEqual((p/'first'/name).read_bytes(),(p/'second'/name).read_bytes())
 
