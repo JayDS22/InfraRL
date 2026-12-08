@@ -34,6 +34,18 @@ python -m infrarl.evaluation.run_experiment --agents random,heuristic,bandit_con
 streamlit run infrarl/app.py
 ```
 
+## Reproducibility audit
+
+```bash
+python scripts/reproduce_results.py --verify-only
+```
+
+Recomputes all 8 agents' aggregates on both simulators against saved per-seed
+evidence and compares them to the numbers in the final report. Exit 0 = clean,
+exit 2 = numeric differences recorded in `results/local/reproduce_<timestamp>/manifest.json`.
+Full fresh-training pipeline available via `--smoke` (quick wiring run) or no
+flag (hours, fresh training).
+
 These compute commands are for local WSL; on Zaratan use the CPU Slurm workflow in
 [scripts/zaratan/README.md](scripts/zaratan/README.md). Reuse the existing `.venv`;
 login-node scripts do not install packages or execute these workloads.
